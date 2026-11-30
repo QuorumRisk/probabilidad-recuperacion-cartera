@@ -1,6 +1,6 @@
 # Informe fuera de tiempo · simulación
 
-> **⚠️ Datos exclusivamente sintéticos.** Estos números no prueban desempeño
+> **Datos exclusivamente sintéticos.** Estos números no prueban desempeño
 > en clientes ni anticipan resultados comerciales. No contienen datos reales.
 
 ## Target y población
