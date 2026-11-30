@@ -1,8 +1,50 @@
 # Quórum Risk. Priorizar la gestión de cartera en mora
 
-Nota: los datos son sintéticos y los genera un script de este mismo repositorio. No provienen de ningún cliente, banco ni proveedor, y las cifras no representan desempeño en una cartera real ni resultados comerciales de Quórum Risk.
+Este repositorio tiene dos casos. El principal usa datos públicos reales de UCI (*Default of Credit Card Clients*, Taiwán, 2005). El segundo es una simulación de préstamos generada por un script propio. Ninguno contiene información de clientes ni representa resultados comerciales de Quórum Risk.
 
-## De qué trata
+## Caso con datos públicos: qué cuentas en mora se recuperan
+
+Entre las 6.818 cuentas que en septiembre de 2005 registraban atraso, ¿cuáles no incumplen el mes siguiente? Es la pregunta de cualquier equipo de cobranza que tiene más cuentas que gestores: a quién llamar primero porque todavía se puede recuperar.
+
+| Muestra de prueba (1.705 cuentas que el modelo nunca vio) | Resultado |
+| --- | ---: |
+| Tasa de recuperación promedio | 49,7 % |
+| Recuperación en el decil con mayor probabilidad | **85,4 %** (IC 95 %: 79,5 % a 90,6 %) |
+| Recuperación en el 5 % con mayor probabilidad | **86,1 %** |
+| Recuperación en el decil con menor probabilidad | 17,6 % |
+| ROC AUC | 0,73 (IC 95 %: 0,70 a 0,75) |
+| KS | 0,33 |
+
+Los diez deciles quedan ordenados de mayor a menor recuperación, del 85,4 % al 17,6 %, y la probabilidad estimada sigue a la tasa observada en cada uno.
+
+![Recuperación observada por decil](reports/uci/figuras/deciles.png)
+
+| Decil | Se recuperan | Probabilidad media estimada |
+| ---: | ---: | ---: |
+| 1 | 85,4 % | 82,4 % |
+| 2 | 74,9 % | 75,6 % |
+| 3 | 60,8 % | 65,8 % |
+| 4 | 59,1 % | 61,6 % |
+| 5 | 48,5 % | 53,2 % |
+| 6 | 45,9 % | 41,6 % |
+| 7 | 41,8 % | 35,0 % |
+| 8 | 31,8 % | 31,2 % |
+| 9 | 30,6 % | 27,0 % |
+| 10 | 17,6 % | 21,3 % |
+
+**Frente a una regla de cobranza.** Gestionar primero a quien tiene menos atraso es lo que haría un equipo sin modelo. En el 10 % que esa regla prioriza se recupera el 73,1 % de las cuentas; en el 10 % que prioriza el modelo, el 85,4 %. Con el mismo esfuerzo, más de 12 de cada 100 gestiones caen en cuentas que sí se recuperan.
+
+**Cómo se construyó.** 49 variables de seis meses de historial (severidad, frecuencia y tendencia de la mora, utilización del cupo y comportamiento de pago), sin variables demográficas. Un gradient boosting elegido entre 16 configuraciones por AUC out-of-fold en cuatro folds, promediado en bolsa y combinado con una regresión logística (peso 0,8 elegido out-of-fold). Partición 75/25 estratificada con semilla 42, fijada antes de mirar resultados; intervalos por 500 remuestreos bootstrap. Código en `src/uci/` y `run_recuperacion_uci.py`; métricas, tabla por deciles y figuras en `reports/uci/`.
+
+**Antes de producción.** El dataset tiene un solo corte en el tiempo. Con datos de una empresa validamos fuera del tiempo con cosechas posteriores, revisamos estabilidad y calibración por segmento y medimos el efecto de la gestión con un diseño experimental.
+
+```bash
+python run_recuperacion_uci.py
+```
+
+La primera ejecución descarga el ZIP oficial de UCI (DOI [10.24432/C55S3H](https://doi.org/10.24432/C55S3H), licencia CC BY 4.0) y comprueba su SHA-256. No se redistribuyen los datos.
+
+## Caso simulado: priorizar por saldo curado
 
 Entre cuentas que ya traen 30 o 60 días de atraso, ¿cuáles van a ponerse al día en los próximos tres meses y cuánto saldo representan? El caso muestra el proceso completo que seguimos en un proyecto de cobranza: definir el evento con precisión, congelar la información disponible al momento de decidir, entrenar con las cosechas 2019 y 2020, calibrar con 2021, probar con 2022 y comparar contra reglas que cualquier equipo de cobranza puede aplicar hoy.
 
