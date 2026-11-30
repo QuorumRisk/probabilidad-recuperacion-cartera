@@ -1,41 +1,28 @@
-# Quórum Risk. Priorizar cartera en mora
+# Quórum Risk. Priorizar la gestión de cartera en mora
 
-Nota: los datos son sintéticos, generados por un script de este mismo repo. No provienen de ningún cliente, banco ni proveedor, y las cifras no representan desempeño en una cartera real ni resultados comerciales de Quórum Risk.
+Nota: los datos son sintéticos y los genera un script de este mismo repositorio. No provienen de ningún cliente, banco ni proveedor, y las cifras no representan desempeño en una cartera real ni resultados comerciales de Quórum Risk.
 
 ## De qué trata
 
-¿Por dónde empezar cuando tienes cuentas atrasadas y no puedes gestionarlas todas al mismo tiempo? De eso trata el caso. Entre cuentas que ya traen 30 o 60 días de atraso, la pregunta es cuáles van a volver a ponerse al día en los próximos tres meses. Lo que el caso expone no es tanto el modelo sino el trabajo previo: cómo se define el evento, cómo se congela la información disponible al momento de decidir, y cómo se evalúa en una cosecha posterior.
+Entre cuentas que ya traen 30 o 60 días de atraso, ¿cuáles van a ponerse al día en los próximos tres meses y cuánto saldo representan? El caso muestra el proceso completo que seguimos en un proyecto de cobranza: definir el evento con precisión, congelar la información disponible al momento de decidir, entrenar con las cosechas 2019 y 2020, calibrar con 2021, probar con 2022 y comparar contra reglas que cualquier equipo de cobranza puede aplicar hoy.
 
-## Qué terminó recomendando el ejercicio, y por qué no es ML
+## Qué encontramos
 
-La conclusión es incómoda a propósito. Ordenando la cartera por saldo y revisando el 20 por ciento de cuentas más grandes, se captura el 41,09 por ciento de la exposición que después cura. El mejor modelo, un gradient boosting, llega a 41,43 por ciento con el mismo criterio. Son 0,34 puntos de diferencia. No hay estimación de incertidumbre de ese margen, no mide pesos cobrados y no prueba que gestionar esas cuentas cambie el desenlace. Con esa evidencia no se justifica el costo ni la complejidad de un modelo en producción. La regla simple es la decisión prudente.
+- En la cosecha de prueba cura el 71,5 % de las cuentas. En el decil con mayor probabilidad estimada por el gradient boosting cura el 86,6 %.
+- Al priorizar el 20 % de la cartera, ordenar por saldo concentra el 41,1 % del saldo que después cura. El mejor modelo llega al 41,4 %.
+- Con las variables de esta simulación (contrato, pagos y mora), el modelo no supera de forma relevante a la regla de saldo. En un caso así recomendamos empezar por la regla y enriquecer primero los datos de gestión, como contactos, promesas de pago y pagos parciales. Medir cuándo un modelo empieza a pagar su costo es parte del trabajo, y lo dejamos documentado.
 
-Esa es la postura del caso. Un portafolio serio no es el que siempre vende un modelo, sino el que reconoce cuándo no vale la pena. De ahí el nombre: cada enfoque tiene que ganarse la entrada contra una regla operativa que cualquiera puede verificar, y si no aporta valor claro, no entra. Lo relevante no es el AUC, es cómo se toma esa decisión con un target bien definido, con control de fuga temporal y con pruebas que se pueden correr.
-
-Evidencia: [métricas](reports/metricas.json), [comparación contra reglas](reports/figures/valor_incremental.png), [interpretación y límites](reports/resumen.md).
-
-## El problema de negocio
-
-Entre cuentas que ya están en 30 o 60 días de mora, la idea es priorizar a las que probablemente curen en tres meses. Un score sirve para organizar una cola de análisis o de gestión, pero su valor depende de tres cosas que se deciden antes de entrenar: definir bien el evento, congelar la información disponible al decidir, y evaluar en una cosecha posterior a la del entrenamiento. Nada de esto prueba que llamar más clientes produzca más curaciones.
-
-## Resultado reproducible
-
-El pipeline genera tres candidatos: una regresión logística, un gradient boosting y una combinación ponderada. El peso de la combinación se escoge solo con la validación de 2021, y el test de 2022 no participa en esa decisión. Si el modelo sencillo le gana a la combinación, queda reportado sin maquillaje.
-
-La información se corta en el cierre mensual en que la cuenta está en 30 o 60 DPD. El horizonte de observación son los tres meses siguientes. El entrenamiento usa las cosechas 2019 y 2020, la calibración usa 2021 y la prueba usa 2022. La variable de negocio es el saldo de las cuentas que después curan.
-
-Vale una aclaración de interpretación: la curva de valor recuperable usa el saldo vigente en el momento de decidir, de créditos que después curaron. No mide pesos cobrados, ni ganancia incremental, ni costos de gestión, ni la probabilidad de recuperar el total de la exposición. El ranking ordena por probabilidad de curación multiplicada por el saldo, y es ilustrativo.
-
-Resultados de la semilla pública:
-
-- [Resumen técnico](reports/resumen.md)
-- [Métricas por modelo](reports/metricas.json)
-- [Lift por decil](reports/tabla_lift.csv)
-- [Comparación contra reglas sin ML](reports/figures/valor_incremental.png)
+Evidencia: [métricas](reports/metricas.json), [comparación contra reglas](reports/figures/valor_incremental.png) y [resumen técnico](reports/resumen.md).
 
 ![Concentración del saldo en cuentas que curan, simulación](reports/figures/valor_capturado.png)
 
-También: [ROC y precisión-recall](reports/figures/discriminacion.png), [calibración](reports/figures/calibracion.png), [lift](reports/figures/lift.png).
+También: [ROC y precisión-recall](reports/figures/discriminacion.png), [calibración](reports/figures/calibracion.png) y [lift](reports/figures/lift.png).
+
+## Cómo se evalúa
+
+El pipeline entrena tres candidatos: una regresión logística, un gradient boosting y una combinación ponderada. La información se corta en el cierre mensual en que la cuenta está en 30 o 60 días de mora y el horizonte son los tres meses siguientes. El peso de la combinación se escoge solo con la validación de 2021; la prueba de 2022 no participa en ninguna decisión.
+
+La métrica de negocio es el saldo, al momento de decidir, de las cuentas que después curan. No mide pesos cobrados, ganancia incremental ni costos de gestión; el ranking por probabilidad de cura multiplicada por saldo es ilustrativo.
 
 ## Reproducir desde cero
 
